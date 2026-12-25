@@ -23,6 +23,7 @@
 | `knowledge_base/` | RAG の検索対象(サンプル文書) |
 | `docs/` | 設計書と学習ガイド(日本語) |
 | `tests/` | pytest によるテスト |
+| `labs/` | **実験室**。線形回帰の最適化・RAG の検索を測って図にする(→ [実験レポート](docs/実験レポート.md)) |
 | `notes/` | 学習ノート(LLM の全体像、用語表)。[一覧](notes/README.md) |
 
 ## 使い方
@@ -47,6 +48,24 @@ python main.py --mode api           # REST API (http://localhost:8000)
 - 学習率が小さいため、5,000 エポックでは損失がまだ下がり続けています(収束前)。
   学習率やエポック数を調整する練習題材として、そのままにしています。
 
+## 図で見る(実験レポートより)
+
+| 線形回帰: 学習率と発散の境目 | 線形回帰: 損失の地形(谷が細長い) |
+|---|---|
+| ![](docs/img/linreg_lr_sweep.png) | ![](docs/img/linreg_loss_surface.png) |
+
+| RAG: チャンク幅 × 検索方式 | RAG: 質問×チャンクの類似度 |
+|---|---|
+| ![](docs/img/rag_chunk_sweep.png) | ![](docs/img/rag_similarity_heatmap.png) |
+
+分かったこと(詳細・限界は [実験レポート](docs/実験レポート.md)):
+
+- 勾配降下法が収束する学習率の上限は 2/λmax で、このデータでは 3.24×10⁻⁴。元の広告費は条件数が約 10,900 で、5,000 回でも b が収束しない。標準化すれば数十回で収束する。
+- チャンクを大きくすると検索の数字は上がるが、**文書が小さいので何もしなくても当たりやすくなる**。ランダム基準と並べて見る必要がある。
+- 検索方式(BM25・文字 n-gram TF-IDF・RRF)の差は、18 問の評価では 1 問程度で優劣は付けられない。意味埋め込み(e5)での評価は未実施。
+
+論文との対応は [参考論文](docs/papers.md)。
+
 ## テスト
 
 ```bash
@@ -54,6 +73,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
+`tests/test_labs.py` は実験室の数字が理論どおりかを検査します(numpy / pandas のみ)。
 faiss を使うテスト(`TestFAISSVectorStore`)以外は、faiss・anthropic が無くても動きます
 (重いライブラリは使う時に読み込む作りにしています)。
 
@@ -66,6 +86,8 @@ faiss を使うテスト(`TestFAISSVectorStore`)以外は、faiss・anthropic �
 | [RAG 構成・データ登録ガイド](docs/RAG構成・データ登録ガイド.md) | RAG の仕組みと文書の登録方法 |
 | [ロジック説明書](docs/ロジック説明書.md) | 主要ロジックの解説 |
 | [システム学習ガイド](docs/システム学習ガイド.md) | コードレベルの学習資料 |
+| [実験レポート](docs/実験レポート.md) | 最適化と検索を測って図にした記録 |
+| [参考論文](docs/papers.md) | 各部品に対応する論文(書誌確認済み) |
 
 ## 注意
 
