@@ -68,6 +68,15 @@ python main.py --mode api           # REST API (http://127.0.0.1:8000、この P
 
 論文との対応は [参考論文](docs/papers.md)。
 
+## 中の動きを見る(実装まとめより)
+
+| ReAct: 呼び出しごとに伸びるスクラッチパッド | API: セッションの LRU とロック |
+|---|---|
+| ![](docs/img/impl_react_scratchpad.png) | ![](docs/img/impl_api_sessions.png) |
+
+偽の LLM と偽の埋め込みで本体のコードを走らせた記録です(回答や検索の品質評価ではありません)。
+RAG の流れ、パラメータの表、既知の制限は [実装まとめ](docs/implementation_summary.md) にあります。
+
 ## テスト
 
 ```bash
@@ -76,7 +85,7 @@ pytest
 ```
 
 `tests/test_labs.py` は実験室の数字が理論どおりかを検査します(必要なのは pytest・numpy・pandas だけ)。
-ほかのテストには pydantic-settings が、`tests/test_api.py` には fastapi と httpx も必要です(無ければスキップ)。
+ほかのテストには pydantic-settings が、`tests/test_api.py` と `tests/test_trace.py` の API 部分には fastapi と httpx も必要です(無ければスキップ)。
 faiss を使うテスト(`TestFAISSVectorStore`)以外は、faiss・anthropic・埋め込みモデルが無くても動きます
 (重いライブラリは使う時に読み込む作りにしています)。
 
@@ -84,6 +93,7 @@ faiss を使うテスト(`TestFAISSVectorStore`)以外は、faiss・anthropic・
 
 | 文書 | 内容 |
 |---|---|
+| [実装まとめ](docs/implementation_summary.md) | 全部品の入出力・パラメータ・実測の図・既知の制限を 1 ページで |
 | [セットアップガイド](docs/セットアップガイド.md) | 環境構築と起動 |
 | [アーキテクチャ設計書](docs/アーキテクチャ設計書.md) | 全体構成と設計判断 |
 | [RAG 構成・データ登録ガイド](docs/RAG構成・データ登録ガイド.md) | RAG の仕組みと文書の登録方法 |

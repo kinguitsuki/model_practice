@@ -83,6 +83,8 @@ At 100, the MRR was about 0.1 lower than at the other sizes. The difference betw
 Going to 512 or larger raises the numbers, but **because the documents are small (11 KB in total), merely reducing the number of chunks makes hits more likely even if you do nothing** (the dotted line in the right-hand figure).
 Larger chunks also increase the amount passed to the LLM. From this result, you cannot say that "bigger is better".
 
+Results of sweeping the overlap, top_k, and bonus strength are in section 3 of the [Implementation Summary](implementation_summary.md).
+
 ### 2-2 Comparison of retrieval methods
 
 ![Comparison of methods](../img/rag_method_bars.png)

@@ -111,7 +111,7 @@ Because one sentence yields many bigrams, the bonus is based on the fraction rat
 | Situation                                | Semantic only | Hybrid |
 |------------------------------------------|---------------|-------------|
 | For the question "What is FAISS", "Pinecone" ranks high | Scores high because it is semantically close | Demoted because the keyword does not match |
-| Searching for the technical term "R² score" | Retrieves surrounding context | Promoted if "R²" matches exactly |
+| Searching for the technical term "R² score" | Retrieves surrounding context | Promoted if the term matches as a token (note: `tokenize` turns "R²" into `r`, so it cannot be told apart from "R") |
 
 ---
 
@@ -258,7 +258,7 @@ recent = self._history[-(self._max_window * 2):]
 ```
 
 The default is 10 turns (user × 10 + assistant × 10 = 20 messages).
-Old conversation is discarded automatically, so the token limit is not exceeded even with long use.
+Old turns are left out of the prompt at send time (the stored list itself does not shrink). The scratchpad within a single question has no length cap.
 
 ### How an agent can have long-term memory
 

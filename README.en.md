@@ -69,6 +69,15 @@ What was learned (for details and limitations, see the [Experiment Report](docs/
 
 For the correspondence with papers, see [Reference Papers](docs/en/papers.md).
 
+## Seeing the inner workings (from the Implementation Summary)
+
+| ReAct: the scratchpad growing with each call | API: session LRU and locks |
+|---|---|
+| ![](docs/img/impl_react_scratchpad_en.png) | ![](docs/img/impl_api_sessions_en.png) |
+
+Recorded by running the main code with a fake LLM and fake embeddings (this does not evaluate answer or retrieval quality).
+The RAG flow, parameter table, and known limitations are in the [Implementation Summary](docs/en/implementation_summary.md).
+
 ## Tests
 
 ```bash
@@ -77,7 +86,7 @@ pytest
 ```
 
 `tests/test_labs.py` checks that the numbers in the lab match theory (it needs only pytest, NumPy, and pandas).
-The other tests also need pydantic-settings, and `tests/test_api.py` additionally needs fastapi and httpx (it is skipped if they are missing).
+The other tests also need pydantic-settings, and `tests/test_api.py` and the API part of `tests/test_trace.py` additionally need fastapi and httpx (they are skipped if these are missing).
 Apart from the tests that use faiss (`TestFAISSVectorStore`), the tests run even without faiss, anthropic, or the embedding model
 (heavy libraries are designed to be loaded only when used).
 
@@ -87,6 +96,7 @@ Apart from the tests that use faiss (`TestFAISSVectorStore`), the tests run even
 
 | Document | Contents |
 |---|---|
+| [Implementation Summary](docs/en/implementation_summary.md) | Every component's inputs/outputs, parameters, measured figures, and known limitations on one page |
 | [Setup Guide](docs/en/setup-guide.md) | Environment setup and startup |
 | [Architecture Design Document](docs/en/architecture.md) | Overall structure and design decisions |
 | [RAG Configuration and Data Registration Guide](docs/en/rag-guide.md) | How RAG works and how to register documents |
