@@ -1,6 +1,6 @@
 # model_practice — 自作の線形回帰 + RAG + ReAct エージェント
 
-> English summary: [README.en.md](README.en.md)
+🌐 [English](README.en.md) | **日本語**
 
 機械学習の基礎(自作の線形回帰)から、RAG(検索拡張生成)と ReAct エージェントまでを、
 **フレームワークに頼らず自分で実装して学ぶ**ためのプロジェクトです。
@@ -36,7 +36,7 @@ cp .env.example .env        # ANTHROPIC_API_KEY を記入(モデル名は CLAUDE
 
 python main.py --mode build-index   # knowledge_base/ をインデックス化
 python main.py                      # チャットモード
-python main.py --mode api           # REST API (http://localhost:8000)
+python main.py --mode api           # REST API (http://127.0.0.1:8000、この PC からのみ)
 ```
 
 詳しい手順は [セットアップガイド](docs/セットアップガイド.md) を参照してください。
@@ -63,8 +63,8 @@ python main.py --mode api           # REST API (http://localhost:8000)
 分かったこと(詳細・限界は [実験レポート](docs/実験レポート.md)):
 
 - 勾配降下法が収束する学習率の上限は 2/λmax で、このデータでは 3.24×10⁻⁴。元の広告費は条件数が約 10,900 で、5,000 回でも b が収束しない。標準化すれば数十回で収束する。
-- チャンクを大きくすると検索の数字は上がるが、**文書が小さいので何もしなくても当たりやすくなる**。ランダム基準と並べて見る必要がある。
-- 検索方式(BM25・文字 n-gram TF-IDF・RRF)の差は、18 問の評価では 1 問程度で優劣は付けられない。意味埋め込み(e5)での評価は未実施。
+- チャンクを 100 字まで小さくすると検索の数字は下がり(BM25 の MRR 0.771。既定の 512 字では 0.898)、大きくすると上がる。ただし、**文書が小さいので何もしなくても当たりやすくなる**。ランダム基準と並べて見る必要がある。
+- 検索方式(BM25・文字 n-gram TF-IDF・RRF)の差は、18 問の評価では 1〜2 問分で優劣は付けられない。意味埋め込み(e5)での評価は未実施。
 
 論文との対応は [参考論文](docs/papers.md)。
 
@@ -75,8 +75,9 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-`tests/test_labs.py` は実験室の数字が理論どおりかを検査します(numpy / pandas のみ)。
-faiss を使うテスト(`TestFAISSVectorStore`)以外は、faiss・anthropic が無くても動きます
+`tests/test_labs.py` は実験室の数字が理論どおりかを検査します(必要なのは pytest・numpy・pandas だけ)。
+ほかのテストには pydantic-settings が、`tests/test_api.py` には fastapi と httpx も必要です(無ければスキップ)。
+faiss を使うテスト(`TestFAISSVectorStore`)以外は、faiss・anthropic・埋め込みモデルが無くても動きます
 (重いライブラリは使う時に読み込む作りにしています)。
 
 ## ドキュメント
@@ -94,4 +95,5 @@ faiss を使うテスト(`TestFAISSVectorStore`)以外は、faiss・anthropic �
 ## 注意
 
 - 学習用のプロジェクトです。本番利用は想定していません。
+- REST API に認証はありません。既定では自分の PC からしか接続できません(`--host` で変更できますが、公開しないでください)。
 - API キーは `.env` に書き、公開リポジトリに含めないでください(`.gitignore` 済み)。

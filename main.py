@@ -29,8 +29,13 @@ def main() -> None:
     )
     parser.add_argument(
         "--docs",
-        default="knowledge_base",
-        help="インデックス構築に使うドキュメントパス (デフォルト: knowledge_base/)",
+        default=None,
+        help="インデックス構築に使うドキュメントパス (デフォルト: 設定の KNOWLEDGE_BASE_PATH)",
+    )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="API サーバーの待ち受けアドレス (デフォルト: 127.0.0.1 = この PC からのみ)",
     )
     parser.add_argument(
         "--port",
@@ -41,18 +46,23 @@ def main() -> None:
     parser.add_argument(
         "--quiet",
         action="store_true",
-        help="ReAct の思考ログを非表示にする",
+        help="ReAct の思考ログを非表示にする (chat モード)",
     )
     args = parser.parse_args()
 
     if args.mode == "chat":
         from interfaces.cli import run_cli
-        run_cli()
+        run_cli(verbose=not args.quiet)
 
     elif args.mode == "build-index":
-        from rag.pipeline import RAGPipeline
+        from config.settings import resolve_path, settings
+        from rag.pipeline import EmptyCorpusError, RAGPipeline
         pipeline = RAGPipeline()
-        count = pipeline.build_index(args.docs)
+        try:
+            count = pipeline.build_index(args.docs or resolve_path(settings.knowledge_base_path))
+        except EmptyCorpusError as exc:
+            print(f"\n❌ {exc}")
+            sys.exit(1)
         print(f"\n✅ 完了: {count} チャンクをインデックス化しました")
 
     elif args.mode == "api":
@@ -61,12 +71,13 @@ def main() -> None:
         except ImportError:
             print("FastAPI モードには uvicorn が必要です: pip install uvicorn")
             sys.exit(1)
-        print(f"🚀 API サーバー起動: http://localhost:{args.port}")
-        print(f"   Swagger UI: http://localhost:{args.port}/docs")
-        import uvicorn
+        print(f"🚀 API サーバー起動: http://{args.host}:{args.port}")
+        print(f"   Swagger UI: http://{args.host}:{args.port}/docs")
+        if args.host not in ("127.0.0.1", "localhost", "::1"):
+            print("⚠️  認証はありません。ほかの端末からもこの API を使えます。")
         uvicorn.run(
             "interfaces.api:app",
-            host="0.0.0.0",
+            host=args.host,
             port=args.port,
             reload=False,
         )

@@ -1,0 +1,18 @@
+name: CI
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      # sentence-transformers / torch は重いので入れない(テストは埋め込みモデル無しで動く設計)。
+      - run: pip install numpy pandas scikit-learn matplotlib pydantic pydantic-settings python-dotenv fastapi httpx faiss-cpu pypdf pytest ruff
+      - run: ruff check --select E9,F63,F7,F82 .
+      - run: python -m pytest -q

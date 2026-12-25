@@ -1,3 +1,5 @@
+🌐 [English](../en/llm-overview.md) | **日本語**
+
 <style>.fig{page-break-inside:avoid;margin:10px 0}.fig svg{max-width:100%}h2{page-break-after:avoid}</style>
 
 # LLM の全体像 — Transformer はどこで使われ、何をチューニングするのか

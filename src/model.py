@@ -22,11 +22,12 @@ class LinearRegression:
         loss = np.sum((y_pred - y)**2) / N  # MSE
         return loss
 
-    def fit(self, X, y, lr=0.0005, epochs=1000):
+    def fit(self, X, y, lr=0.0005, epochs=1000, verbose=True):
         """
         0から勾配降下法で学習
         lr: 学習率
         epochs: 繰り返し回数
+        verbose: 学習の途中経過を表示するか
         """
         N = len(y)
         self.w = 0.0  # 傾き初期値
@@ -43,8 +44,9 @@ class LinearRegression:
             self.b -= lr * db
 
             # 100エポックごとに損失を表示して学習を確認
-            if i % 100 == 0:
+            if verbose and i % 100 == 0:
                 print(f"Epoch {i}, Loss: {self.compute_loss(X,y):.4f}")
 
         # 学習完了後の最終パラメータ
-        print(f"最終 w: {self.w:.4f}, b: {self.b:.4f}")
+        if verbose:
+            print(f"最終 w: {self.w:.4f}, b: {self.b:.4f}")

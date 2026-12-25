@@ -2,6 +2,7 @@
 
 「図の元になる数字が、理論どおりか」を確かめる: 発散の境目・厳密解・BM25・RRF・基準線など。
 """
+import subprocess
 import sys
 from pathlib import Path
 
@@ -115,3 +116,28 @@ def test_retrieval_beats_random_by_wide_margin():
     r = R.evaluate(QA, 512)["methods"]
     for m in R.METHODS:
         assert r[m]["MRR"] > r["ランダム(基準)"]["MRR"] + 0.4
+
+
+@pytest.mark.parametrize("size", [100, 200, 300, 512, 800, 1500])
+def test_chunks_respect_the_size_being_compared(size):
+    """上限を超えるチャンクが混ざると、チャンク幅の比較そのものが成り立たない。"""
+    assert max(len(c.content) for c in R.load_chunks(size)) <= size
+
+
+def test_labs_need_only_numpy_and_pandas():
+    code = (
+        "import sys\n"
+        "for m in ('pydantic', 'pydantic_settings', 'faiss', 'anthropic', 'sentence_transformers'):\n"
+        "    sys.modules[m] = None\n"  # import すると ImportError になる
+        "import labs.linreg, labs.retrieval\n"
+        "labs.retrieval.load_chunks(512)\n"
+    )
+    root = Path(__file__).resolve().parent.parent
+    r = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_momentum_velocity_is_an_accumulation_not_an_average(xy):
+    """v = β·v + g。1 歩目の更新量は GD と同じ(指数移動平均なら 0.1 倍になる)。"""
+    x, y = xy
+    assert np.allclose(L.momentum(x, y, 1e-5, 1).path[1], L.gd(x, y, 1e-5, 1).path[1])

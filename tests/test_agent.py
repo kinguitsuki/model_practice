@@ -5,6 +5,7 @@ LLM をモックして ReAct ループのロジックだけをテストする。
 """
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -152,3 +153,150 @@ class TestReActAgent:
 
         assert "最大試行回数" in result
         assert mock_llm.chat.call_count == 3
+
+
+class ScriptedLLM:
+    """決めた応答を順に返し、渡された引数を記録する LLM。"""
+
+    def __init__(self, *responses, stop_reason="end_turn"):
+        self._responses = iter(responses)
+        self._stop_reason = stop_reason
+        self.calls = []
+
+    def chat(self, messages, system=None, stop_sequences=None):
+        self.calls.append({"messages": messages, "stop_sequences": stop_sequences})
+        text = next(self._responses)
+        if isinstance(text, Exception):
+            raise text
+        response = _make_llm_response(text)
+        response.stop_reason = self._stop_reason
+        return response
+
+
+class TestReActContext:
+    """LLM に渡す内容(元の質問・過去の観察・会話履歴)のテスト。"""
+
+    def _agent(self, llm, **kw):
+        from agent.core.agent import ReActAgent
+
+        return ReActAgent(llm=llm, tools=[EchoTool()], verbose=False, **kw)
+
+    def test_question_and_all_observations_are_kept(self):
+        llm = ScriptedLLM(
+            "Thought: a\nAction: echo\nAction Input: 一回目",
+            "Thought: b\nAction: echo\nAction Input: 二回目",
+            "Final Answer: 完了",
+        )
+        assert self._agent(llm).run("元の質問") == "完了"
+
+        third = llm.calls[2]["messages"][-1]
+        assert third["role"] == "user"  # 末尾が assistant だと API に拒否される
+        text = third["content"]
+        order = [text.index(s) for s in ("元の質問", "ECHO: 一回目", "ECHO: 二回目")]
+        assert order == sorted(order)
+
+    def test_history_is_kept_on_every_iteration(self):
+        llm = ScriptedLLM(
+            "Final Answer: 前の回答",
+            "Thought: a\nAction: echo\nAction Input: x",
+            "Final Answer: 次の回答",
+        )
+        agent = self._agent(llm)
+        agent.run("前の質問")
+        agent.run("次の質問")
+        for call in llm.calls[1:]:
+            assert [m["content"] for m in call["messages"][:-1]] == ["前の質問", "前の回答"]
+
+    def test_history_starts_with_user_after_window_slides(self):
+        llm = ScriptedLLM(*["Final Answer: r"] * 5)
+        agent = self._agent(llm, memory=ConversationMemory(max_window=2))
+        for i in range(5):
+            agent.run(f"q{i}")
+        assert all(c["messages"][0]["role"] == "user" for c in llm.calls)
+
+    def test_failed_call_leaves_no_orphan_question(self):
+        llm = ScriptedLLM(RuntimeError("API down"), "Final Answer: ok")
+        agent = self._agent(llm)
+        with pytest.raises(RuntimeError):
+            agent.run("失敗する質問")
+        agent.run("次の質問")
+        assert [m["content"] for m in llm.calls[1]["messages"]] == ["次の質問"]
+
+
+class TestFabricatedObservation:
+    def _run(self, *responses, **kw):
+        from agent.core.agent import ReActAgent
+
+        llm = ScriptedLLM(*responses, **kw)
+        return ReActAgent(llm=llm, tools=[EchoTool()], verbose=False).run("質問"), llm
+
+    def test_stop_sequence_is_requested(self):
+        _, llm = self._run("Final Answer: x")
+        assert llm.calls[0]["stop_sequences"] == ["\nObservation:"]
+
+    def test_tool_runs_even_if_llm_fabricates_the_rest(self):
+        answer, llm = self._run(
+            "Thought: a\nAction: echo\nAction Input: 本物\nObservation: 捏造\nFinal Answer: 捏造の回答",
+            "Final Answer: 正しい回答",
+        )
+        assert answer == "正しい回答"
+        second = llm.calls[1]["messages"][-1]["content"]
+        assert "ECHO: 本物" in second
+        assert "捏造" not in second
+
+    def test_final_answer_may_mention_action(self):
+        text = "Final Answer: ReAct は次の形で書きます。\nAction: echo\nAction Input: 例"
+        answer, llm = self._run(text)
+        assert answer.startswith("ReAct は") and "Action Input: 例" in answer
+        assert len(llm.calls) == 1
+
+    def test_mention_in_thought_is_not_an_action(self):
+        answer, _ = self._run("Thought: Action: は不要です。\nFinal Answer: 42")
+        assert answer == "42"
+
+    def test_multiline_input(self):
+        _, llm = self._run("Action: echo\nAction Input: 1行目\n2行目", "Final Answer: x")
+        assert "ECHO: 1行目\n2行目" in llm.calls[1]["messages"][-1]["content"]
+
+    def test_truncated_output(self):
+        """出力上限で切れたら、道具は実行せず、回答には断りを付ける。"""
+        answer, llm = self._run(
+            "Action: echo\nAction Input: 途中ま", "Final Answer: 途中ま", stop_reason="max_tokens"
+        )
+        assert "ECHO" not in llm.calls[1]["messages"][-1]["content"]
+        assert "途中で切れています" in answer
+
+
+class TestClaudeLLM:
+    def _llm(self, blocks, stop_reason="end_turn"):
+        from llm.claude import ClaudeLLM
+
+        llm = ClaudeLLM.__new__(ClaudeLLM)  # API キーと anthropic パッケージなしで試す
+        llm._model = "test-model"
+        llm._client = MagicMock()
+        llm._client.messages.create.return_value = SimpleNamespace(
+            content=blocks,
+            stop_reason=stop_reason,
+            usage=SimpleNamespace(input_tokens=1, output_tokens=2),
+        )
+        return llm
+
+    TEXT = staticmethod(lambda t: SimpleNamespace(type="text", text=t))
+    THINKING = SimpleNamespace(type="thinking", thinking="")
+
+    def test_joins_text_blocks_and_skips_others(self):
+        llm = self._llm([self.THINKING, self.TEXT("前半"), self.TEXT("後半")], "stop_sequence")
+        response = llm.chat([{"role": "user", "content": "q"}], stop_sequences=["\nObservation:"])
+        assert response.content == "前半後半"
+        assert response.stop_reason == "stop_sequence"
+        kwargs = llm._client.messages.create.call_args.kwargs
+        assert kwargs["stop_sequences"] == ["\nObservation:"]
+
+    @pytest.mark.parametrize(
+        "blocks, reason", [([], "end_turn"), ([THINKING], "max_tokens"), ([], "refusal")]
+    )
+    def test_no_usable_text_is_an_explicit_error(self, blocks, reason):
+        from llm.base import LLMResponseError
+
+        with pytest.raises(LLMResponseError, match=reason):
+            self._llm(blocks, reason).chat([{"role": "user", "content": "q"}])

@@ -1,7 +1,10 @@
+import logging
 from typing import Optional
 
 from config.settings import settings
-from .base import BaseLLM, LLMResponse
+from .base import BaseLLM, LLMResponse, LLMResponseError
+
+logger = logging.getLogger(__name__)
 
 
 class ClaudeLLM(BaseLLM):
@@ -30,6 +33,7 @@ class ClaudeLLM(BaseLLM):
         self,
         messages: list[dict],
         system: Optional[str] = None,
+        stop_sequences: Optional[list[str]] = None,
     ) -> LLMResponse:
         kwargs: dict = {
             "model": self._model,
@@ -46,10 +50,24 @@ class ClaudeLLM(BaseLLM):
                 }
             ]
 
+        if stop_sequences:
+            kwargs["stop_sequences"] = stop_sequences
+
         response = self._client.messages.create(**kwargs)
+        stop_reason = response.stop_reason
+        if stop_reason == "refusal":
+            raise LLMResponseError("モデルが回答を拒否しました (stop_reason=refusal)")
+        # content には thinking など text 以外のブロックも入るため、text だけをつなぐ
+        text = "".join(b.text for b in response.content if b.type == "text")
+        if not text.strip():
+            raise LLMResponseError(f"応答に本文がありません (stop_reason={stop_reason})")
+        if stop_reason == "max_tokens":
+            logger.warning("出力が MAX_TOKENS=%d に達し、途中で切れています", settings.max_tokens)
+
         return LLMResponse(
-            content=response.content[0].text,
+            content=text,
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
             model=self._model,
+            stop_reason=stop_reason,
         )

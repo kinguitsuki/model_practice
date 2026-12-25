@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 
@@ -21,7 +22,7 @@ class MLInferenceTool(BaseTool):
     name = "ml_inference"
     description = (
         "広告費（万円）から売上を予測します。"
-        "入力: 広告費の数値 (例: '50')"
+        "入力: 0 以上の広告費の数値 (例: '50')"
     )
 
     def __init__(self) -> None:
@@ -33,6 +34,12 @@ class MLInferenceTool(BaseTool):
         except ValueError:
             return ToolResult(
                 success=False, output="", error="数値を入力してください (例: '50')"
+            )
+
+        # float() は "nan" や "inf" も受け付けるため、別に確かめる
+        if not math.isfinite(ad_budget) or ad_budget < 0:
+            return ToolResult(
+                success=False, output="", error="0 以上の有限の数値を入力してください (例: '50')"
             )
 
         model = self._get_model()
@@ -57,5 +64,5 @@ class MLInferenceTool(BaseTool):
             print("  [ml_inference] モデルを学習中...")
             X, y = load_data()
             self._model = LinearRegression()
-            self._model.fit(X, y, lr=0.0001, epochs=5000)
+            self._model.fit(X, y, lr=0.0001, epochs=5000, verbose=False)
         return self._model

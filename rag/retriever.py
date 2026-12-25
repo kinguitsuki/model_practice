@@ -3,6 +3,7 @@ from typing import List, Tuple
 from config.settings import settings
 from .chunker import Chunk
 from .embedder import EmbeddingModel
+from .keyword import keyword_bonus
 from .vector_store import FAISSVectorStore
 
 
@@ -10,7 +11,8 @@ class HybridRetriever:
     """セマンティック検索 + キーワードリランキングのハイブリッド検索。
 
     Step 1: FAISS で top_k*2 件の候補を取得 (セマンティック)
-    Step 2: クエリとのキーワード一致数でスコアを加算 (BM25 ライク)
+    Step 2: クエリの語がどれだけ含まれるか(一致率)でスコアを加算
+            (英数字は単語、日本語は文字 bigram で数える。rag/keyword.py)
     Step 3: 再スコアリング後に top_k 件を返す
 
     これにより、意味的に近くてもキーワードが合わない結果を後退させ、
@@ -41,7 +43,7 @@ class HybridRetriever:
         for i, (chunk, score) in enumerate(results, start=1):
             source = Path_basename(chunk.metadata.get("source", "不明"))
             parts.append(
-                f"【参考資料 {i}】出典: {source}  類似度: {score:.3f}\n{chunk.content}"
+                f"【参考資料 {i}】出典: {source}  スコア(類似度+語の一致): {score:.3f}\n{chunk.content}"
             )
         return "\n\n---\n\n".join(parts)
 
@@ -50,14 +52,9 @@ class HybridRetriever:
     def _keyword_rerank(
         self, query: str, results: List[Tuple[Chunk, float]]
     ) -> List[Tuple[Chunk, float]]:
-        query_tokens = set(query.lower().split())
-        reranked: List[Tuple[Chunk, float]] = []
-        for chunk, score in results:
-            doc_tokens = set(chunk.content.lower().split())
-            overlap = len(query_tokens & doc_tokens)
-            # キーワード一致 1 語につき +0.02 のボーナス
-            boosted_score = score + overlap * 0.02
-            reranked.append((chunk, boosted_score))
+        reranked = [
+            (chunk, score + keyword_bonus(query, chunk.content)) for chunk, score in results
+        ]
         return sorted(reranked, key=lambda x: x[1], reverse=True)
 
 

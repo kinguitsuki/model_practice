@@ -1,12 +1,16 @@
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from config.settings import settings
+from config.settings import resolve_path, settings
 from .chunker import RecursiveTextChunker
 from .document_loader import DocumentLoader
 from .embedder import EmbeddingModel
 from .retriever import HybridRetriever
 from .vector_store import FAISSVectorStore
+
+
+class EmptyCorpusError(RuntimeError):
+    """インデックスにできるテキストが 1 件も無い。"""
 
 
 class RAGPipeline:
@@ -28,6 +32,11 @@ class RAGPipeline:
         self._store: Optional[FAISSVectorStore] = None
         self._retriever: Optional[HybridRetriever] = None
 
+    @property
+    def skipped_files(self) -> List[Tuple[Path, str]]:
+        """直近の build_index() で読み飛ばしたファイルと理由。"""
+        return list(self._loader.skipped)
+
     # ── インデックス構築 ──────────────────────────────────────
 
     def build_index(self, documents_path: str | Path) -> int:
@@ -36,12 +45,17 @@ class RAGPipeline:
         """
         print("📄 ドキュメントを読み込み中...")
         docs = self._loader.load(documents_path)
-        if not docs:
-            raise RuntimeError(f"{documents_path} からドキュメントを読み込めませんでした。")
-        print(f"   → {len(docs)} ファイル読み込み完了")
+        skipped = len(self._loader.skipped)
+        print(f"   → {len(docs)} ファイル読み込み完了 (スキップ {skipped} 件)")
 
         print("✂️  テキストをチャンクに分割中...")
         chunks = self._chunker.split(docs)
+        if not chunks:
+            raise EmptyCorpusError(
+                f"{documents_path} にインデックス化できるテキストがありません"
+                f" (読み込み {len(docs)} 件, スキップ {skipped} 件)。"
+                " 空のファイルや、UTF-8 以外の文字コードのファイルでないか確認してください。"
+            )
         print(f"   → {len(chunks)} チャンク生成")
 
         print("🔢 埋め込みベクトルを生成中...")
@@ -51,24 +65,26 @@ class RAGPipeline:
         print(f"   → ベクトル次元数: {embeddings.shape[1]}")
 
         print("💾 FAISS インデックスを構築・保存中...")
-        store = FAISSVectorStore(dimension=embeddings.shape[1])
+        store = FAISSVectorStore(
+            dimension=embeddings.shape[1], embedding_model=settings.embedding_model
+        )
         store.add(chunks, embeddings)
-        store.save(settings.vector_store_path)
+        store.save(resolve_path(settings.vector_store_path))
 
         self._store = store
         self._retriever = HybridRetriever(store, embedder)
-        print(f"✅ インデックス構築完了 — {len(chunks)} チャンク")
+        print(f"✅ インデックス構築完了 — {len(chunks)} チャンク (スキップしたファイル {skipped} 件)")
         return len(chunks)
 
     def load_index(self) -> None:
         """保存済みインデックスをディスクから読み込む。"""
-        path = Path(settings.vector_store_path)
-        if not (path / "index.faiss").exists():
+        path = resolve_path(settings.vector_store_path)
+        if not FAISSVectorStore.exists(path):
             raise FileNotFoundError(
                 f"{path} にインデックスが見つかりません。"
                 " build_index() を先に実行してください。"
             )
-        self._store = FAISSVectorStore.load(path)
+        self._store = FAISSVectorStore.load(path, expected_model=settings.embedding_model)
         embedder = self._get_embedder()
         self._retriever = HybridRetriever(self._store, embedder)
         print(f"📚 インデックス読み込み完了 — {self._store.size} チャンク")

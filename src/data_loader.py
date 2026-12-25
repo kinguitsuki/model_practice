@@ -1,7 +1,12 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
-def load_data(csv_path="data/sales_data.csv"):
+# 実行場所に関係なく読めるよう、このファイルの位置を基準にする
+DEFAULT_CSV = Path(__file__).resolve().parent.parent / "data" / "sales_data.csv"
+
+def load_data(csv_path=DEFAULT_CSV):
     """
     CSVを読み込んでX（入力）とy（出力）を返す
     """

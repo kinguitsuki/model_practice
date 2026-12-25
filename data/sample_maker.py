@@ -1,32 +1,38 @@
 import numpy as np
 import pandas as pd
-import os
+from pathlib import Path
 
-# ディレクトリ作成（存在しなければ）
-os.makedirs("data", exist_ok=True)
+# 実行場所に関係なく、このファイルと同じ data/ に書く
+OUT = Path(__file__).resolve().parent / "sales_data.csv"
 
-# 乱数の再現性
-np.random.seed(42)
 
-# データ件数
-N = 100
+def main():
+    # 乱数の再現性
+    np.random.seed(42)
 
-# 入力：広告費（0〜100万円）
-ad_budget = np.random.uniform(0, 100, N)
+    # データ件数
+    N = 100
 
-# ノイズ（売上に自然な揺らぎ）
-noise = np.random.normal(0, 10, N)
+    # 入力：広告費（0〜100万円）
+    ad_budget = np.random.uniform(0, 100, N)
 
-# 出力：売上 = 5 + 2.5*広告費 + ノイズ
-sales = 5 + 2.5 * ad_budget + noise
+    # ノイズ（売上に自然な揺らぎ）
+    noise = np.random.normal(0, 10, N)
 
-# データフレーム作成
-df = pd.DataFrame({
-    "ad_budget": ad_budget,
-    "sales": sales
-})
+    # 出力：売上 = 5 + 2.5*広告費 + ノイズ
+    sales = 5 + 2.5 * ad_budget + noise
 
-# CSV保存
-df.to_csv("data/sales_data.csv", index=False)
+    # データフレーム作成
+    df = pd.DataFrame({
+        "ad_budget": ad_budget,
+        "sales": sales
+    })
 
-print("CSVファイルを作成しました: data/sales_data.csv")
+    # CSV保存
+    df.to_csv(OUT, index=False)
+
+    print(f"CSVファイルを作成しました: {OUT}")
+
+
+if __name__ == "__main__":
+    main()

@@ -18,6 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from rag.chunker import RecursiveTextChunker  # noqa: E402
 from rag.document_loader import DocumentLoader  # noqa: E402
+from rag.keyword import keyword_bonus, tokenize  # noqa: E402
 
 KB_DIR = Path(__file__).resolve().parent.parent / "knowledge_base"
 
@@ -27,18 +28,6 @@ def load_chunks(chunk_size: int, overlap_ratio: float = 0.125):
     docs = DocumentLoader().load(KB_DIR)
     chunker = RecursiveTextChunker(chunk_size=chunk_size, chunk_overlap=int(chunk_size * overlap_ratio))
     return chunker.split(docs)
-
-
-_ASCII = re.compile(r"[A-Za-z0-9_]+")
-_CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]+")
-
-
-def tokenize(text: str) -> list[str]:
-    """英数字は単語、日本語は文字 bigram(形態素解析器なしで日本語に対応する定番の簡易法)。"""
-    toks = [w.lower() for w in _ASCII.findall(text)]
-    for seg in _CJK.findall(text):
-        toks += [seg] if len(seg) == 1 else [seg[i : i + 2] for i in range(len(seg) - 1)]
-    return toks
 
 
 class BM25:
@@ -111,10 +100,9 @@ def rrf(rankings: list[list[int]], k: int = 60) -> list[int]:
     return sorted(sc, key=lambda i: (-sc[i], i))
 
 
-def repo_style_rerank(query: str, chunks, base: np.ndarray, bonus=0.02) -> np.ndarray:
-    """rag/retriever.py の _keyword_rerank と同じ式(類似度 + 一致語数×0.02)を再現する。"""
-    q = set(query.lower().split())
-    return base + np.array([len(q & set(c.content.lower().split())) * bonus for c in chunks])
+def repo_style_rerank(query: str, chunks, base: np.ndarray) -> np.ndarray:
+    """rag/retriever.py の _keyword_rerank と同じ加点(語の一致率×0.1)を、全チャンクに適用する。"""
+    return base + np.array([keyword_bonus(query, c.content) for c in chunks])
 
 
 METHODS = ["BM25", "文字n-gram TF-IDF", "RRF(両者の融合)", "TF-IDF+語一致(本体の式)"]
