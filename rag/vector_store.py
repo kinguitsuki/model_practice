@@ -2,7 +2,6 @@ import pickle
 from pathlib import Path
 from typing import List, Tuple
 
-import faiss
 import numpy as np
 
 from .chunker import Chunk
@@ -16,6 +15,7 @@ class FAISSVectorStore:
     """
 
     def __init__(self, dimension: int) -> None:
+        import faiss  # 使う時に読み込む
         self.dimension = dimension
         # 内積インデックス。ベクトルを L2 正規化済みなら cosine sim と等価。
         self._index = faiss.IndexFlatIP(dimension)
@@ -52,6 +52,7 @@ class FAISSVectorStore:
     def save(self, dir_path: str | Path) -> None:
         dir_path = Path(dir_path)
         dir_path.mkdir(parents=True, exist_ok=True)
+        import faiss
         faiss.write_index(self._index, str(dir_path / "index.faiss"))
         with open(dir_path / "chunks.pkl", "wb") as f:
             pickle.dump(self._chunks, f)
@@ -59,6 +60,7 @@ class FAISSVectorStore:
     @classmethod
     def load(cls, dir_path: str | Path) -> "FAISSVectorStore":
         dir_path = Path(dir_path)
+        import faiss
         index = faiss.read_index(str(dir_path / "index.faiss"))
         with open(dir_path / "chunks.pkl", "rb") as f:
             chunks = pickle.load(f)

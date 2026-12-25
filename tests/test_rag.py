@@ -48,7 +48,7 @@ class TestRecursiveTextChunker:
         from rag.document_loader import Document
 
         text = "段落1の内容です。\n\n段落2の内容です。\n\n段落3の内容です。"
-        chunker = RecursiveTextChunker(chunk_size=50, chunk_overlap=5)
+        chunker = RecursiveTextChunker(chunk_size=15, chunk_overlap=5)
         doc = Document(content=text, metadata={"source": "test"})
         chunks = chunker.split([doc])
 

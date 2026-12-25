@@ -1,11 +1,11 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 
 
 class Settings(BaseSettings):
     # ── LLM ──────────────────────────────────────────────────
     anthropic_api_key: str = ""
-    claude_model: str = "claude-sonnet-4-6"
+    claude_model: str = "claude-sonnet-5-6"
     max_tokens: int = 4096
 
     # ── RAG ──────────────────────────────────────────────────
@@ -22,10 +22,9 @@ class Settings(BaseSettings):
     max_iterations: int = 10
     memory_window: int = 10       # 保持する直近ターン数
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        extra = "ignore"
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
 
 
 settings = Settings()

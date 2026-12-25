@@ -1,7 +1,5 @@
 from typing import Optional
 
-import anthropic
-
 from config.settings import settings
 from .base import BaseLLM, LLMResponse
 
@@ -18,6 +16,7 @@ class ClaudeLLM(BaseLLM):
                 "ANTHROPIC_API_KEY が設定されていません。"
                 " .env ファイルに ANTHROPIC_API_KEY=sk-ant-... を記述してください。"
             )
+        import anthropic  # 使う時に読み込む(未導入・読込不可の環境でもテストが動くように)
         self._client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
         self._model = settings.claude_model
 
