@@ -23,6 +23,7 @@
 | `knowledge_base/` | RAG の検索対象(サンプル文書) |
 | `docs/` | 設計書と学習ガイド(日本語) |
 | `tests/` | pytest によるテスト |
+| `notes/` | 学習ノート(LLM の全体像、用語表)。[一覧](notes/README.md) |
 
 ## 使い方
 
