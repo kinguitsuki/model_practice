@@ -1,5 +1,7 @@
 # model_practice — 自作の線形回帰 + RAG + ReAct エージェント
 
+> English summary: [README.en.md](README.en.md)
+
 機械学習の基礎(自作の線形回帰)から、RAG(検索拡張生成)と ReAct エージェントまでを、
 **フレームワークに頼らず自分で実装して学ぶ**ためのプロジェクトです。
 
