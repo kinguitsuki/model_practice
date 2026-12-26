@@ -105,6 +105,24 @@ Apart from the tests that use faiss (`TestFAISSVectorStore`), the tests run even
 | [Experiment Report](docs/en/experiment-report.md) | A record of measuring and plotting optimization and retrieval |
 | [Reference Papers](docs/en/papers.md) | Papers corresponding to each component (bibliographic details checked) |
 
+## Limitations and what is not verified
+
+**Not verified yet**
+
+- **Answer quality with a real LLM**: the tests and experiments run with a fake LLM. Quality, cost, and speed with the Claude API have not been measured.
+- **Retrieval accuracy with semantic embeddings (multilingual-e5)**: only BM25 and TF-IDF were measured. The evaluation has 3 documents and 18 questions, so no statistical conclusions can be drawn.
+- **FAISS on the development machine**: on the Windows 11 PC used for development, the application control policy blocks the faiss DLL.
+  The 2 tests in `TestFAISSVectorStore` therefore fail on that PC, and the end-to-end path through FAISS (build the index → ask a question) has not been checked.
+  Those 2 tests run on GitHub Actions (Ubuntu), where faiss is installed.
+
+**Implementation limits**
+
+- Conversation memory keeps only the last `MEMORY_WINDOW` turns and discards older ones without summarizing them.
+- The scratchpad that grows within one question has no character limit (the number of iterations is capped by `MAX_ITERATIONS`).
+- API sessions exist only in memory and disappear on restart.
+
+For the other limitations, see [section 7 of the Implementation Summary](docs/en/implementation_summary.md#7-known-limitations).
+
 ## Notes
 
 - This is a project for learning. It is not intended for production use.

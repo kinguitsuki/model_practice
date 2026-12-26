@@ -253,12 +253,12 @@ the number of digits is estimated **before computing**, and anything over about 
 ### Sliding window
 
 ```python
-# Keep only the most recent max_window × 2 messages
-recent = self._history[-(self._max_window * 2):]
+# Keep only the most recent max_window × 2 messages (the oldest are dropped)
+self._history = deque(maxlen=window * 2)
 ```
 
 The default is 10 turns (user × 10 + assistant × 10 = 20 messages).
-Old turns are left out of the prompt at send time (the stored list itself does not shrink). The scratchpad within a single question has no length cap.
+Old turns are dropped as new ones are added, so the stored amount does not grow in a long conversation. The scratchpad within a single question has no length cap.
 
 ### How an agent can have long-term memory
 
@@ -285,6 +285,7 @@ class Settings(BaseSettings):
 
 `pydantic-settings` resolves settings with the priority **environment variables > `.env` > default values** (if the same item is in both, the environment variable wins).
 Thanks to type annotations, a wrong setting such as `CHUNK_SIZE=abc` can be detected at startup.
+`TOP_K`, `MAX_ITERATIONS`, and `MEMORY_WINDOW` accept only integers of 1 or more; `0` or a negative number is an error at startup.
 
 ---
 

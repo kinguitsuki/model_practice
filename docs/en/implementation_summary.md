@@ -170,9 +170,9 @@ Reasons for defaults are limited to those written in the repository.
 
 **Implementation** (confirmed by reading and running the code)
 
-- `ConversationMemory` only slices out what is sent to the LLM. The list itself never shrinks until `clear()` (with `max_window=2`, after 500 turns it sends 4 messages but holds 1,000).
+- `ConversationMemory` keeps only the last `memory_window` turns and discards anything older (with `max_window=2`, after 500 turns it both holds and sends 4 messages). Discarded turns are not summarized.
 - `memory_window` limits only past conversation. There is no character limit on how far the scratchpad grows within one question.
-- `top_k`, `max_iterations`, and `memory_window` have no range check when set. For example, `retrieve(top_k=0)` is treated as the default of 5.
+- `top_k`, `max_iterations`, and `memory_window` accept only integers of 1 or more; anything else raises `ValueError` (including `retrieve(top_k=0)`). There is no upper bound, so overly large values are not stopped.
 - Keyword matching counts only ASCII alphanumerics, kana, and kanji. "R²" becomes `r`, so it cannot be told apart from "R". The iteration mark "々" is also ignored.
 - The calculator does not accept `^` or thousands separators (`1,000`). The error is returned to the LLM as an observation.
 - Sessions exist only in memory and disappear on restart. The API has no authentication.

@@ -562,10 +562,13 @@ This is where the agent system's new technology connects with the existing ML co
 
 ```python
 class ConversationMemory:
+    def __init__(self, max_window: int | None = None) -> None:
+        ...
+        # Keep only the most recent max_window × 2 messages (the oldest are dropped)
+        self._history = deque(maxlen=window * 2)
+
     def get_messages(self) -> List[dict]:
-        # Return only the most recent max_window × 2 messages
-        recent = self._history[-(self._max_window * 2):]
-        return [{"role": m.role, "content": m.content} for m in recent]
+        return [{"role": m.role, "content": m.content} for m in self._history]
 ```
 
 Why `max_window * 2`:

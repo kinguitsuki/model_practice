@@ -1,6 +1,6 @@
 from typing import List, Tuple
 
-from config.settings import settings
+from config.settings import require_positive_int, settings
 from .chunker import Chunk
 from .embedder import EmbeddingModel
 from .keyword import keyword_bonus
@@ -26,7 +26,7 @@ class HybridRetriever:
         self._embedder = embedder
 
     def retrieve(self, query: str, top_k: int | None = None) -> List[Tuple[Chunk, float]]:
-        top_k = top_k or settings.top_k
+        top_k = require_positive_int("top_k", settings.top_k if top_k is None else top_k)
         query_vec = self._embedder.embed_query(query)
 
         # 候補を多めに取得してからリランク

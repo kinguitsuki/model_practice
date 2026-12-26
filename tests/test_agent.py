@@ -76,6 +76,30 @@ class TestConversationMemory:
         mem.clear()
         assert len(mem.get_messages()) == 0
 
+    def test_storage_never_exceeds_window(self):
+        """送る分だけでなく、保持する分も上限を守ること(長い会話でメモリが増え続けない)。"""
+        mem = ConversationMemory(max_window=2)
+        for i in range(500):
+            mem.add("user", f"q{i}")
+            mem.add("assistant", f"a{i}")
+            assert len(mem._history) <= 4
+        assert [m["content"] for m in mem.get_messages()] == ["q498", "a498", "q499", "a499"]
+        assert mem.turn_count == 2
+
+    @pytest.mark.parametrize("bad", [0, -1, 2.5, "3", True])
+    def test_invalid_window_is_rejected(self, bad):
+        with pytest.raises(ValueError, match="max_window"):
+            ConversationMemory(max_window=bad)
+
+    def test_default_window_comes_from_settings(self, monkeypatch):
+        from config.settings import settings
+
+        monkeypatch.setattr(settings, "memory_window", 1)
+        mem = ConversationMemory()
+        for text in ("q0", "a0", "q1", "a1"):
+            mem.add("user" if text[0] == "q" else "assistant", text)
+        assert [m["content"] for m in mem.get_messages()] == ["q1", "a1"]
+
 
 # ── ReActAgent テスト ──────────────────────────────────────────────────────
 
@@ -153,6 +177,15 @@ class TestReActAgent:
 
         assert "最大試行回数" in result
         assert mock_llm.chat.call_count == 3
+
+    @pytest.mark.parametrize("bad", [0, -1, 2.5])
+    def test_invalid_max_iterations_is_rejected(self, monkeypatch, bad):
+        """0 回だと LLM を一度も呼ばずに定型文を返してしまうため、作る時点で止める。"""
+        from config.settings import settings
+
+        monkeypatch.setattr(settings, "max_iterations", bad)
+        with pytest.raises(ValueError, match="max_iterations"):
+            self._make_agent(["Final Answer: x"])
 
 
 class ScriptedLLM:

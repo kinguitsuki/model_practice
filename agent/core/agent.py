@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional
 
-from config.settings import settings
+from config.settings import require_positive_int, settings
 from llm.base import BaseLLM
 from .memory import ConversationMemory
 from agent.tools.base import BaseTool
@@ -106,7 +106,7 @@ class ReActAgent:
         self._tools: dict[str, BaseTool] = {t.name: t for t in tools}
         self._memory = memory or ConversationMemory()
         self.verbose = verbose
-        self._max_iter = settings.max_iterations
+        self._max_iter = require_positive_int("max_iterations", settings.max_iterations)
 
     # ── パブリック API ─────────────────────────────────────────────────────
 

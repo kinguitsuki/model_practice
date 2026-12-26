@@ -425,6 +425,34 @@ class TestPipeline:
         assert "b.md" in pipeline.retrieve("いい", top_k=1)
 
 
+class TestTopKValidation:
+    def _retriever(self):
+        from rag.chunker import Chunk
+        from rag.retriever import HybridRetriever
+
+        class Store:
+            def search(self, _vec, top_k):
+                return [(Chunk(f"c{i}"), 1.0 - i / 100) for i in range(top_k)]
+
+        class Embedder:
+            def embed_query(self, _query):
+                return None
+
+        return HybridRetriever(Store(), Embedder())
+
+    @pytest.mark.parametrize("bad", [0, -1, 2.5, "3", True])
+    def test_invalid_top_k_is_rejected(self, bad):
+        with pytest.raises(ValueError, match="top_k"):
+            self._retriever().retrieve("質問", top_k=bad)
+
+    def test_omitted_top_k_uses_settings(self, monkeypatch):
+        from config.settings import settings
+
+        monkeypatch.setattr(settings, "top_k", 3)
+        assert len(self._retriever().retrieve("質問")) == 3
+        assert len(self._retriever().retrieve("質問", top_k=1)) == 1
+
+
 class TestKeywordRerank:
     def _rerank(self, query, *docs):
         from rag.chunker import Chunk
